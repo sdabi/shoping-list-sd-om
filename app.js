@@ -61,6 +61,7 @@ if (DEMO) {
 let items = [];
 let me = "";
 let lastAdded = null; // הפריט האחרון שנוסף, בשביל ההצעות "אולי גם"
+let flashName = null;  // פריט שנוסף עכשיו: גוללים אליו ומדגישים אותו לרגע
 
 function shortName(email) { return email ? email.split("@")[0] : ""; }
 
@@ -108,6 +109,18 @@ function row(item) {
   del.onclick = () => store.remove([item.id]);
 
   li.append(check, name, tag, del);
+  if (flashName && !item.done && norm(item.name) === flashName) {
+    flashName = null;
+    li.classList.add("flash");
+    setTimeout(() => li.classList.remove("flash"), 1500);
+    requestAnimationFrame(() => {
+      const r = li.getBoundingClientRect();
+      const headerBottom = document.querySelector("header").getBoundingClientRect().bottom;
+      const visibleBottom = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+      if (r.top < headerBottom + 8 || r.bottom > visibleBottom - 8)
+        window.scrollBy({ top: r.top - headerBottom - 40, behavior: "smooth" });
+    });
+  }
   return li;
 }
 
@@ -155,7 +168,8 @@ function addItem(raw) {
   }
   remember(name);
   lastAdded = { name, category };
-  renderChips();
+  flashName = norm(name);
+  render();
 }
 
 function renderChips() {
