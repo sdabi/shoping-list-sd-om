@@ -132,12 +132,12 @@ function row(item) {
     flashName = null;
     li.classList.add("flash");
     setTimeout(() => li.classList.remove("flash"), 1500);
+    // גוללים רק את הרשימה (לא את המסך), כך שתיבת הכתיבה נשארת במקום.
     requestAnimationFrame(() => {
-      const r = li.getBoundingClientRect();
-      const headerBottom = document.querySelector("header").getBoundingClientRect().bottom;
-      const visibleBottom = window.visualViewport ? window.visualViewport.height : window.innerHeight;
-      if (r.top < headerBottom + 8 || r.bottom > visibleBottom - 8)
-        window.scrollBy({ top: r.top - headerBottom - 40, behavior: "smooth" });
+      const main = document.querySelector("main");
+      const r = li.getBoundingClientRect(), m = main.getBoundingClientRect();
+      if (r.top < m.top + 30 || r.bottom > m.bottom - 8)
+        main.scrollBy({ top: r.top - m.top - (m.height - r.height) / 2, behavior: "smooth" });
     });
   }
   return li;
@@ -283,6 +283,21 @@ function migrate() {
       store.update(i.id, { category: "canned" });
   }
 }
+
+// כשהמקלדת נפתחת, מתאימים את גובה האפליקציה לחלק הגלוי של המסך,
+// כך שתיבת הכתיבה יושבת בדיוק מעל המקלדת והמסך לא קופץ.
+function fitToViewport() {
+  const vv = window.visualViewport;
+  const app = $("app");
+  if (!vv) return;
+  app.style.height = vv.height + "px";
+  app.style.top = vv.offsetTop + "px";
+  document.body.classList.toggle("kb", vv.height < window.innerHeight - 120);
+}
+window.visualViewport?.addEventListener("resize", fitToViewport);
+window.visualViewport?.addEventListener("scroll", fitToViewport);
+window.addEventListener("scroll", () => { if (window.scrollY) window.scrollTo(0, 0); });
+fitToViewport();
 
 store.onAuth(user => {
   $("login").classList.toggle("hidden", !!user);

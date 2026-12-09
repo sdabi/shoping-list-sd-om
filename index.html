@@ -26,14 +26,18 @@
   button, input { font: inherit; color: inherit; }
   .hidden { display: none !important; }
 
-  header { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line);
-    padding: calc(env(safe-area-inset-top) + 10px) 14px 10px; }
-  .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; max-width: 640px; margin: 0 auto 8px; }
+  /* המסך עצמו לא נגלל: רק הרשימה. כשהמקלדת פתוחה, האפליקציה מתכווצת לגובה שנשאר מעליה. */
+  html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+  #app { position: fixed; left: 0; right: 0; top: 0; height: 100%; display: flex; flex-direction: column; }
+  #app.hidden { display: none !important; }
+  header { flex: none; background: var(--bg); padding: calc(env(safe-area-inset-top) + 10px) 14px 6px; }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; max-width: 640px; margin: 0 auto; }
   h1 { margin: 0; font-size: 24px; font-weight: 700; }
   .sub { color: var(--muted); font-size: 14px; }
   .icon-btn { background: none; border: 0; color: var(--muted); padding: 8px; font-size: 14px; cursor: pointer; }
 
-  main { padding: 10px 12px calc(env(safe-area-inset-bottom) + 40px); max-width: 640px; margin: 0 auto; }
+  main { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 4px 12px 16px; }
+  main > * { max-width: 640px; margin-left: auto; margin-right: auto; }
   .banner { background: #fef3c7; color: #78350f; border-radius: 12px; padding: 10px 14px; font-size: 14px; margin-bottom: 12px; }
 
   ul { list-style: none; margin: 0; padding: 0; background: var(--card); border-radius: 14px; overflow: hidden; }
@@ -56,10 +60,12 @@
   .link { background: none; border: 0; color: var(--danger); font-size: 14px; cursor: pointer; padding: 4px; }
   .empty { text-align: center; color: var(--muted); padding: 40px 10px; }
 
+  .addbar { flex: none; background: var(--bg); border-top: 1px solid var(--line); padding: 8px 14px calc(env(safe-area-inset-bottom) + 8px); }
+  body.kb .addbar { padding-bottom: 8px; }
   .addbar form { display: flex; gap: 8px; max-width: 640px; margin: 0 auto; }
   .addbar input { flex: 1; min-width: 0; border: 1px solid var(--line); background: var(--card); border-radius: 12px; padding: 10px 12px; font-size: 16px; outline: none; }
   .addbar input:focus { border-color: var(--accent); }
-  .chips { display: flex; gap: 8px; overflow-x: auto; max-width: 640px; margin: 8px auto 0; padding-bottom: 2px; scrollbar-width: none; align-items: center; }
+  .chips { display: flex; gap: 8px; overflow-x: auto; max-width: 640px; margin: 0 auto 8px; padding-bottom: 2px; scrollbar-width: none; align-items: center; }
   .chips::-webkit-scrollbar { display: none; }
   .chips-label { color: var(--muted); font-size: 14px; white-space: nowrap; }
   .chip { flex: none; white-space: nowrap; background: var(--accent-soft); border: 0; border-radius: 999px; padding: 6px 12px; font-size: 14px; cursor: pointer; }
@@ -103,13 +109,6 @@
       </div>
       <button class="icon-btn" id="logout">יציאה</button>
     </div>
-    <div class="addbar">
-      <form id="add-form" autocomplete="off">
-        <input id="new-item" placeholder="מה צריך לקנות?" enterkeyhint="done">
-        <button class="primary" type="submit">הוסף</button>
-      </form>
-      <div class="chips hidden" id="chips"></div>
-    </div>
   </header>
   <main>
     <div class="banner hidden" id="demo-banner">מצב הדגמה: הרשימה נשמרת רק במכשיר הזה. כדי לסנכרן בין שני הטלפונים, צריך למלא את ההגדרות בקובץ config.js.</div>
@@ -120,6 +119,13 @@
       <ul id="done"></ul>
     </div>
   </main>
+  <div class="addbar">
+    <div class="chips hidden" id="chips"></div>
+    <form id="add-form" autocomplete="off">
+      <input id="new-item" placeholder="מה צריך לקנות?" enterkeyhint="done">
+      <button class="primary" type="submit">הוסף</button>
+    </form>
+  </div>
 </section>
 
 <div id="sheet" class="sheet hidden">
