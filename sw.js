@@ -1,6 +1,6 @@
 // מטמון קבצי האפליקציה, כדי שתיפתח מהר וגם בלי רשת.
 // כשמעדכנים קבצים, מעלים את מספר הגרסה.
-const CACHE = "shopping-v3";
+const CACHE = "shopping-v4";
 const FILES = ["./", "./index.html", "./app.js", "./categories.js", "./config.js", "./manifest.json", "./icon-180.png", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", e => {

@@ -11,12 +11,15 @@ if (DEMO) {
   const KEY = "shopping-items";
   const load = () => JSON.parse(localStorage.getItem(KEY) || "[]");
   let listener = () => {};
-  const save = items => { localStorage.setItem(KEY, JSON.stringify(items)); listener(items); };
+  const LKEY = "shared-learned";
+  const loadL = () => JSON.parse(localStorage.getItem(LKEY) || "{}");
+  const save = items => { localStorage.setItem(KEY, JSON.stringify(items)); listener(items, loadL()); };
   store = {
     onAuth: cb => cb({ email: "demo" }),
     signIn: async () => {},
     signOut: async () => {},
-    subscribe: cb => { listener = cb; cb(load()); },
+    subscribe: cb => { listener = cb; cb(load(), loadL()); },
+    learn: async (key, val) => { localStorage.setItem(LKEY, JSON.stringify({ ...loadL(), [key]: val })); listener(load(), loadL()); },
     add: async (name, category) => save([...load(), { id: crypto.randomUUID(), name, category, done: false, createdAt: Date.now(), addedBy: "" }]),
     update: async (id, data) => save(load().map(i => i.id === id ? { ...i, ...data } : i)),
     remove: async ids => save(load().filter(i => !ids.includes(i.id))),
@@ -35,6 +38,7 @@ if (DEMO) {
   const db = fs.initializeFirestore(app, { localCache: fs.persistentLocalCache() });
   const col = fs.collection(db, "items");
   let unsub = null;
+  const LEARNED = "_learned";
 
   store = {
     onAuth: cb => auth.onAuthStateChanged(a, cb),
@@ -42,11 +46,17 @@ if (DEMO) {
     signOut: () => { unsub?.(); return auth.signOut(a); },
     subscribe: cb => {
       unsub?.();
-      unsub = fs.onSnapshot(col, snap => cb(snap.docs.map(d => {
-        const x = d.data();
-        return { id: d.id, ...x, createdAt: x.createdAt?.toMillis?.() ?? Date.now() };
-      })));
+      unsub = fs.onSnapshot(col, snap => {
+        // מסמך מיוחד ברשימה שמחזיק את מה שהאפליקציה למדה (פריטים חדשים וקטגוריות), משותף לשניכם.
+        const learnedDoc = snap.docs.find(d => d.id === LEARNED);
+        const list = snap.docs.filter(d => d.id !== LEARNED).map(d => {
+          const x = d.data();
+          return { id: d.id, ...x, createdAt: x.createdAt?.toMillis?.() ?? Date.now() };
+        });
+        cb(list, learnedDoc?.data()?.k || {});
+      });
     },
+    learn: (key, val) => fs.setDoc(fs.doc(col, LEARNED), { k: { [key]: val } }, { merge: true }),
     add: (name, category) => fs.addDoc(col, { name, category, done: false, createdAt: fs.serverTimestamp(), addedBy: a.currentUser?.email || "" }),
     update: (id, data) => fs.updateDoc(fs.doc(col, id), data),
     remove: async ids => {
@@ -74,7 +84,16 @@ const remember = name => {
   localStorage.setItem("item-history", JSON.stringify(history));
 };
 
-const catOf = item => (CAT[item.category] && item.category) || learned[norm(item.name)] || guessCategory(item.name);
+let shared = {}; // מה שהאפליקציה למדה, משותף לשני הטלפונים: { שם-מנורמל: { n: שם, c: קטגוריה } }
+const learnedCat = name => { const k = norm(name); return (CAT[shared[k]?.c] && shared[k].c) || learned[k]; };
+const learn = (name, category) => {
+  const k = norm(name), cur = shared[k];
+  if (cur && cur.n === name && cur.c === category) return;
+  shared[k] = { n: name, c: category };
+  store.learn(k, { n: name, c: category });
+};
+
+const catOf = item => (CAT[item.category] && item.category) || learnedCat(item.name) || guessCategory(item.name);
 
 function row(item) {
   const li = document.createElement("li");
@@ -163,10 +182,11 @@ function addItem(raw) {
     category = catOf(existing);
     if (existing.done) store.update(existing.id, { done: false });
   } else {
-    category = learned[norm(name)] || guessCategory(name);
+    category = learnedCat(name) || guessCategory(name);
     store.add(name, category);
   }
   remember(name);
+  learn(existing ? existing.name : name, category);
   lastAdded = { name, category };
   flashName = norm(name);
   render();
@@ -177,7 +197,7 @@ function renderChips() {
   const onList = new Set(items.filter(i => !i.done).map(i => norm(i.name)));
   let label = "", list = [];
   if (q) {
-    const pool = [...new Set([...history, ...items.map(i => i.name), ...COMMON])];
+    const pool = [...new Set([...Object.values(shared).map(v => v.n), ...history, ...items.map(i => i.name), ...COMMON])];
     const hits = pool.filter(n => norm(n).includes(q) && norm(n) !== q && !onList.has(norm(n)));
     hits.sort((a, b) => norm(b).startsWith(q) - norm(a).startsWith(q));
     list = hits.slice(0, 8);
@@ -199,7 +219,7 @@ function renderChips() {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "chip";
-    b.textContent = `${CAT[learned[norm(n)] || guessCategory(n)].emoji} ${n}`;
+    b.textContent = `${CAT[learnedCat(n) || guessCategory(n)].emoji} ${n}`;
     b.onpointerdown = e => e.preventDefault(); // שהמקלדת לא תיסגר
     b.onclick = () => { $("new-item").value = ""; addItem(n); };
     box.append(b);
@@ -229,6 +249,7 @@ function openSheet(item) {
       learned[norm(item.name)] = c.id;
       localStorage.setItem("cat-overrides", JSON.stringify(learned));
       store.update(item.id, { category: c.id });
+      learn(item.name, c.id);
       closeSheet();
     };
     return b;
@@ -253,12 +274,22 @@ $("login-form").onsubmit = async e => {
 
 $("logout").onclick = () => { if (confirm("לצאת מהחשבון?")) store.signOut(); };
 
+// עדכון חד-פעמי לפריטים קיימים: זיתים, חמוצים ורטבים עברו לקטגוריית שימורים.
+// בטוח להריץ בכל עדכון: אחרי שפריט עודכן, התנאי כבר לא מתקיים.
+function migrate() {
+  for (const i of items) {
+    if (norm(i.name) === norm("חמוצים")) store.update(i.id, { name: "מלפפון חמוץ", category: "canned" });
+    else if (["hummus", "grains"].includes(i.category) && guessCategory(i.name) === "canned" && !learnedCat(i.name))
+      store.update(i.id, { category: "canned" });
+  }
+}
+
 store.onAuth(user => {
   $("login").classList.toggle("hidden", !!user);
   $("app").classList.toggle("hidden", !user);
   if (user) {
     me = user.email || "";
-    store.subscribe(list => { items = list; render(); });
+    store.subscribe((list, learnedMap) => { items = list; shared = learnedMap || {}; migrate(); render(); });
   } else {
     items = [];
   }
