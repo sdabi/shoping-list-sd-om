@@ -1,11 +1,9 @@
-// ===== הגדרות =====
-// הדביקו כאן את ההגדרות מ-Firebase (Project settings → Your apps → Web app → Config).
-// כל עוד השדות ריקים, האפליקציה עובדת ב"מצב הדגמה": שמירה מקומית בטלפון בלבד, בלי סנכרון.
+// ===== הגדרות Firebase =====
 export const firebaseConfig = {
-  apiKey: "",
-  authDomain: "",
-  projectId: "",
-  storageBucket: "",
-  messagingSenderId: "",
-  appId: ""
+  apiKey: "AIzaSyAFdWMpmZ0cRpxEsAPM1gb1y-9VCM23qJI",
+  authDomain: "shopping-list-sd-om.firebaseapp.com",
+  projectId: "shopping-list-sd-om",
+  storageBucket: "shopping-list-sd-om.firebasestorage.app",
+  messagingSenderId: "80891661988",
+  appId: "1:80891661988:web:9e1edf7c9371a771e22031"
 };
