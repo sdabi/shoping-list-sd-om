@@ -1,0 +1,13 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // רק שתי כתובות המייל האלה יכולות לקרוא ולכתוב. החליפו בכתובות שלכם.
+    function allowed() {
+      return request.auth != null
+        && request.auth.token.email in ['me@example.com', 'wife@example.com'];
+    }
+    match /items/{itemId} {
+      allow read, write: if allowed();
+    }
+  }
+}

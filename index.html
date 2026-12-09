@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>רשימת קניות</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="קניות">
+<meta name="theme-color" content="#16a34a">
+<style>
+  :root {
+    --bg: #f4f6f5; --card: #fff; --text: #1a1f1c; --muted: #6b7570;
+    --line: #e3e8e5; --accent: #16a34a; --accent-soft: #dcfce7; --danger: #dc2626;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #111513; --card: #1b201d; --text: #eef2ef; --muted: #8c9690;
+            --line: #2a312d; --accent: #22c55e; --accent-soft: #163322; --danger: #f87171; }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 17px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; }
+  button, input { font: inherit; color: inherit; }
+  .hidden { display: none !important; }
+
+  header { position: sticky; top: 0; z-index: 5; background: var(--bg);
+    padding: calc(env(safe-area-inset-top) + 14px) 18px 10px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  h1 { margin: 0; font-size: 28px; font-weight: 700; }
+  .sub { color: var(--muted); font-size: 14px; }
+  .icon-btn { background: none; border: 0; color: var(--muted); padding: 8px; font-size: 14px; cursor: pointer; }
+
+  main { padding: 0 14px calc(env(safe-area-inset-bottom) + 96px); max-width: 640px; margin: 0 auto; }
+  .banner { background: #fef3c7; color: #78350f; border-radius: 12px; padding: 10px 14px; font-size: 14px; margin-bottom: 12px; }
+
+  ul { list-style: none; margin: 0; padding: 0; background: var(--card); border-radius: 14px; overflow: hidden; }
+  li { display: flex; align-items: center; gap: 12px; padding: 13px 14px; border-bottom: 1px solid var(--line); }
+  li:last-child { border-bottom: 0; }
+  .check { width: 26px; height: 26px; flex: none; border-radius: 50%; border: 2px solid var(--line);
+    background: none; padding: 0; cursor: pointer; display: grid; place-items: center; }
+  li.done .check { background: var(--accent); border-color: var(--accent); }
+  li.done .check::after { content: ""; width: 7px; height: 12px; border: solid #fff; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg) translate(-1px,-1px); }
+  .name { flex: 1; min-width: 0; cursor: pointer; word-break: break-word; }
+  li.done .name { color: var(--muted); text-decoration: line-through; }
+  .who { font-size: 12px; color: var(--muted); }
+  .del { background: none; border: 0; color: var(--muted); font-size: 22px; line-height: 1; padding: 4px 6px; cursor: pointer; }
+
+  .section { display: flex; justify-content: space-between; align-items: center; margin: 22px 4px 8px; color: var(--muted); font-size: 14px; }
+  .link { background: none; border: 0; color: var(--danger); font-size: 14px; cursor: pointer; padding: 4px; }
+  .empty { text-align: center; color: var(--muted); padding: 40px 10px; }
+
+  .addbar { position: fixed; inset: auto 0 0 0; background: var(--bg); border-top: 1px solid var(--line);
+    padding: 10px 14px calc(env(safe-area-inset-bottom) + 10px); }
+  .addbar form { display: flex; gap: 8px; max-width: 640px; margin: 0 auto; }
+  .addbar input { flex: 1; min-width: 0; border: 1px solid var(--line); background: var(--card); border-radius: 12px; padding: 12px 14px; font-size: 17px; outline: none; }
+  .addbar input:focus { border-color: var(--accent); }
+  .primary { background: var(--accent); color: #fff; border: 0; border-radius: 12px; padding: 0 18px; font-weight: 600; cursor: pointer; }
+
+  #login { max-width: 380px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 60px) 24px 24px; text-align: center; }
+  #login img { width: 84px; height: 84px; border-radius: 20px; }
+  #login form { display: grid; gap: 10px; margin-top: 24px; }
+  #login input { border: 1px solid var(--line); background: var(--card); border-radius: 12px; padding: 13px 14px; font-size: 17px; }
+  #login .primary { padding: 13px; }
+  .err { color: var(--danger); font-size: 14px; min-height: 20px; }
+</style>
+</head>
+<body>
+
+<section id="login" class="hidden">
+  <img src="icon-180.png" alt="">
+  <h1>רשימת קניות</h1>
+  <form id="login-form">
+    <input id="email" type="email" placeholder="מייל" autocomplete="username" required dir="ltr">
+    <input id="password" type="password" placeholder="סיסמה" autocomplete="current-password" required dir="ltr">
+    <button class="primary" type="submit">כניסה</button>
+    <div class="err" id="login-err"></div>
+  </form>
+</section>
+
+<section id="app" class="hidden">
+  <header>
+    <div>
+      <h1>רשימת קניות</h1>
+      <div class="sub" id="count"></div>
+    </div>
+    <button class="icon-btn" id="logout">יציאה</button>
+  </header>
+  <main>
+    <div class="banner hidden" id="demo-banner">מצב הדגמה: הרשימה נשמרת רק במכשיר הזה. כדי לסנכרן בין שני הטלפונים, צריך למלא את ההגדרות בקובץ config.js.</div>
+    <ul id="todo"></ul>
+    <div class="empty hidden" id="empty">הרשימה ריקה 🎉</div>
+    <div id="done-wrap" class="hidden">
+      <div class="section"><span id="done-title"></span><button class="link" id="clear-done">נקה קנויים</button></div>
+      <ul id="done"></ul>
+    </div>
+  </main>
+  <div class="addbar">
+    <form id="add-form" autocomplete="off">
+      <input id="new-item" placeholder="מה צריך לקנות?" enterkeyhint="done">
+      <button class="primary" type="submit">הוסף</button>
+    </form>
+  </div>
+</section>
+
+<script type="module" src="app.js"></script>
+<script>
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+</script>
+</body>
+</html>
