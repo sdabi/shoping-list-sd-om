@@ -33,7 +33,7 @@
   .sub { color: var(--muted); font-size: 14px; }
   .icon-btn { background: none; border: 0; color: var(--muted); padding: 8px; font-size: 14px; cursor: pointer; }
 
-  main { padding: 0 14px calc(env(safe-area-inset-bottom) + 96px); max-width: 640px; margin: 0 auto; }
+  main { padding: 0 14px calc(env(safe-area-inset-bottom) + 150px); max-width: 640px; margin: 0 auto; }
   .banner { background: #fef3c7; color: #78350f; border-radius: 12px; padding: 10px 14px; font-size: 14px; margin-bottom: 12px; }
 
   ul { list-style: none; margin: 0; padding: 0; background: var(--card); border-radius: 14px; overflow: hidden; }
@@ -46,6 +46,9 @@
   .name { flex: 1; min-width: 0; cursor: pointer; word-break: break-word; }
   li.done .name { color: var(--muted); text-decoration: line-through; }
   .who { font-size: 12px; color: var(--muted); }
+  .tag { background: none; border: 0; font-size: 18px; padding: 4px; cursor: pointer; opacity: .75; }
+  .cat-head { margin: 18px 6px 7px; font-size: 15px; font-weight: 600; color: var(--muted); }
+  #todo > div:first-child .cat-head { margin-top: 4px; }
   .del { background: none; border: 0; color: var(--muted); font-size: 22px; line-height: 1; padding: 4px 6px; cursor: pointer; }
 
   .section { display: flex; justify-content: space-between; align-items: center; margin: 22px 4px 8px; color: var(--muted); font-size: 14px; }
@@ -57,6 +60,18 @@
   .addbar form { display: flex; gap: 8px; max-width: 640px; margin: 0 auto; }
   .addbar input { flex: 1; min-width: 0; border: 1px solid var(--line); background: var(--card); border-radius: 12px; padding: 12px 14px; font-size: 17px; outline: none; }
   .addbar input:focus { border-color: var(--accent); }
+  .chips { display: flex; gap: 8px; overflow-x: auto; max-width: 640px; margin: 0 auto 10px; padding-bottom: 2px; scrollbar-width: none; align-items: center; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chips-label { color: var(--muted); font-size: 14px; white-space: nowrap; }
+  .chip { flex: none; white-space: nowrap; background: var(--accent-soft); border: 0; border-radius: 999px; padding: 7px 13px; font-size: 15px; cursor: pointer; }
+
+  .sheet { position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,.35); display: flex; align-items: flex-end; justify-content: center; }
+  .sheet-box { background: var(--card); width: 100%; max-width: 640px; border-radius: 18px 18px 0 0; padding: 18px 14px calc(env(safe-area-inset-bottom) + 14px); max-height: 85vh; overflow-y: auto; }
+  .sheet-title { font-weight: 600; margin: 0 6px 12px; }
+  #sheet-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .sheet-opt { text-align: start; background: var(--bg); border: 2px solid transparent; border-radius: 12px; padding: 11px 12px; font-size: 15px; cursor: pointer; }
+  .sheet-opt.current { border-color: var(--accent); }
+  #sheet-cancel { width: 100%; margin-top: 12px; background: none; border: 0; color: var(--muted); padding: 10px; cursor: pointer; }
   .primary { background: var(--accent); color: #fff; border: 0; border-radius: 12px; padding: 0 18px; font-weight: 600; cursor: pointer; }
 
   #login { max-width: 380px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 60px) 24px 24px; text-align: center; }
@@ -83,27 +98,36 @@
 <section id="app" class="hidden">
   <header>
     <div>
-      <h1>רשימת קניות</h1>
+      <h1>🛒 רשימת קניות</h1>
       <div class="sub" id="count"></div>
     </div>
     <button class="icon-btn" id="logout">יציאה</button>
   </header>
   <main>
     <div class="banner hidden" id="demo-banner">מצב הדגמה: הרשימה נשמרת רק במכשיר הזה. כדי לסנכרן בין שני הטלפונים, צריך למלא את ההגדרות בקובץ config.js.</div>
-    <ul id="todo"></ul>
-    <div class="empty hidden" id="empty">הרשימה ריקה 🎉</div>
+    <div id="todo"></div>
+    <div class="empty hidden" id="empty"></div>
     <div id="done-wrap" class="hidden">
       <div class="section"><span id="done-title"></span><button class="link" id="clear-done">נקה קנויים</button></div>
       <ul id="done"></ul>
     </div>
   </main>
   <div class="addbar">
+    <div class="chips hidden" id="chips"></div>
     <form id="add-form" autocomplete="off">
       <input id="new-item" placeholder="מה צריך לקנות?" enterkeyhint="done">
       <button class="primary" type="submit">הוסף</button>
     </form>
   </div>
 </section>
+
+<div id="sheet" class="sheet hidden">
+  <div class="sheet-box">
+    <div class="sheet-title" id="sheet-title"></div>
+    <div id="sheet-list"></div>
+    <button id="sheet-cancel">ביטול</button>
+  </div>
+</div>
 
 <script type="module" src="app.js"></script>
 <script>

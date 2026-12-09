@@ -1,4 +1,5 @@
 import { firebaseConfig } from "./config.js";
+import { CATEGORIES, CAT, COMMON, guessCategory, relatedTo, norm } from "./categories.js";
 
 const $ = id => document.getElementById(id);
 const DEMO = !firebaseConfig.apiKey;
@@ -16,7 +17,7 @@ if (DEMO) {
     signIn: async () => {},
     signOut: async () => {},
     subscribe: cb => { listener = cb; cb(load()); },
-    add: async name => save([...load(), { id: crypto.randomUUID(), name, done: false, createdAt: Date.now(), addedBy: "" }]),
+    add: async (name, category) => save([...load(), { id: crypto.randomUUID(), name, category, done: false, createdAt: Date.now(), addedBy: "" }]),
     update: async (id, data) => save(load().map(i => i.id === id ? { ...i, ...data } : i)),
     remove: async ids => save(load().filter(i => !ids.includes(i.id))),
   };
@@ -46,7 +47,7 @@ if (DEMO) {
         return { id: d.id, ...x, createdAt: x.createdAt?.toMillis?.() ?? Date.now() };
       })));
     },
-    add: name => fs.addDoc(col, { name, done: false, createdAt: fs.serverTimestamp(), addedBy: a.currentUser?.email || "" }),
+    add: (name, category) => fs.addDoc(col, { name, category, done: false, createdAt: fs.serverTimestamp(), addedBy: a.currentUser?.email || "" }),
     update: (id, data) => fs.updateDoc(fs.doc(col, id), data),
     remove: async ids => {
       const batch = fs.writeBatch(db);
@@ -59,8 +60,20 @@ if (DEMO) {
 // ---------- ממשק ----------
 let items = [];
 let me = "";
+let lastAdded = null; // הפריט האחרון שנוסף, בשביל ההצעות "אולי גם"
 
 function shortName(email) { return email ? email.split("@")[0] : ""; }
+
+// זיכרון מקומי: קטגוריות ששיניתם ידנית, ושמות פריטים שהוספתם בעבר.
+const LS = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const learned = LS("cat-overrides", {});
+let history = LS("item-history", []);
+const remember = name => {
+  history = [name, ...history.filter(h => norm(h) !== norm(name))].slice(0, 300);
+  localStorage.setItem("item-history", JSON.stringify(history));
+};
+
+const catOf = item => (CAT[item.category] && item.category) || learned[norm(item.name)] || guessCategory(item.name);
 
 function row(item) {
   const li = document.createElement("li");
@@ -82,41 +95,135 @@ function row(item) {
   }
   name.onclick = check.onclick;
 
+  const tag = document.createElement("button");
+  tag.className = "tag";
+  tag.textContent = CAT[catOf(item)].emoji;
+  tag.setAttribute("aria-label", "שינוי קטגוריה");
+  tag.onclick = () => openSheet(item);
+
   const del = document.createElement("button");
   del.className = "del";
   del.textContent = "×";
   del.setAttribute("aria-label", "מחק");
   del.onclick = () => store.remove([item.id]);
 
-  li.append(check, name, del);
+  li.append(check, name, tag, del);
   return li;
 }
 
 function render() {
-  const todo = items.filter(i => !i.done).sort((a, b) => b.createdAt - a.createdAt);
+  const todo = items.filter(i => !i.done);
   const done = items.filter(i => i.done).sort((a, b) => a.name.localeCompare(b.name, "he"));
 
-  $("todo").replaceChildren(...todo.map(row));
-  $("todo").classList.toggle("hidden", !todo.length);
+  // הרשימה מסודרת לפי סדר הקטגוריות, ובתוך כל קטגוריה לפי א-ב.
+  const groups = CATEGORIES.map(c => {
+    const list = todo.filter(i => catOf(i) === c.id).sort((a, b) => a.name.localeCompare(b.name, "he"));
+    if (!list.length) return null;
+    const wrap = document.createElement("div");
+    const head = document.createElement("div");
+    head.className = "cat-head";
+    head.textContent = `${c.emoji} ${c.name}`;
+    const ul = document.createElement("ul");
+    ul.append(...list.map(row));
+    wrap.append(head, ul);
+    return wrap;
+  }).filter(Boolean);
+
+  $("todo").replaceChildren(...groups);
   $("empty").classList.toggle("hidden", !!todo.length);
+  $("empty").textContent = done.length ? "הכול נקנה, כל הכבוד! 🎉" : "הרשימה ריקה. מה צריך לקנות? 🛍️";
   $("done").replaceChildren(...done.map(row));
   $("done-wrap").classList.toggle("hidden", !done.length);
-  $("done-title").textContent = `נקנו (${done.length})`;
+  $("done-title").textContent = `✅ נקנו (${done.length})`;
   $("count").textContent = todo.length ? `${todo.length} פריטים לקנות` : "";
+  renderChips();
 }
+
+// ---------- הוספה והצעות ----------
+function addItem(raw) {
+  const name = raw.trim();
+  if (!name) return;
+  // אם הפריט כבר קיים ברשימה (גם אם סומן כנקנה) – מחזירים אותו במקום ליצור כפילות.
+  const existing = items.find(i => norm(i.name) === norm(name));
+  let category;
+  if (existing) {
+    category = catOf(existing);
+    if (existing.done) store.update(existing.id, { done: false });
+  } else {
+    category = learned[norm(name)] || guessCategory(name);
+    store.add(name, category);
+  }
+  remember(name);
+  lastAdded = { name, category };
+  renderChips();
+}
+
+function renderChips() {
+  const q = norm($("new-item").value);
+  const onList = new Set(items.filter(i => !i.done).map(i => norm(i.name)));
+  let label = "", list = [];
+  if (q) {
+    const pool = [...new Set([...history, ...items.map(i => i.name), ...COMMON])];
+    const hits = pool.filter(n => norm(n).includes(q) && norm(n) !== q && !onList.has(norm(n)));
+    hits.sort((a, b) => norm(b).startsWith(q) - norm(a).startsWith(q));
+    list = hits.slice(0, 8);
+  } else if (lastAdded) {
+    label = "אולי גם:";
+    list = relatedTo(lastAdded.name, lastAdded.category).filter(n => !onList.has(norm(n))).slice(0, 6);
+  }
+  const box = $("chips");
+  box.replaceChildren();
+  if (!list.length) { box.classList.add("hidden"); return; }
+  box.classList.remove("hidden");
+  if (label) {
+    const l = document.createElement("span");
+    l.className = "chips-label";
+    l.textContent = label;
+    box.append(l);
+  }
+  for (const n of list) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "chip";
+    b.textContent = `${CAT[learned[norm(n)] || guessCategory(n)].emoji} ${n}`;
+    b.onpointerdown = e => e.preventDefault(); // שהמקלדת לא תיסגר
+    b.onclick = () => { $("new-item").value = ""; addItem(n); };
+    box.append(b);
+  }
+}
+
+$("new-item").oninput = renderChips;
 
 $("add-form").onsubmit = e => {
   e.preventDefault();
   const input = $("new-item");
-  const name = input.value.trim();
+  const name = input.value;
   input.value = "";
-  if (!name) return;
-  // אם הפריט כבר קיים ברשימה (גם אם סומן כנקנה) – מחזירים אותו במקום ליצור כפילות.
-  const existing = items.find(i => i.name.trim().toLowerCase() === name.toLowerCase());
-  if (existing) { if (existing.done) store.update(existing.id, { done: false }); }
-  else store.add(name);
+  addItem(name);
   input.focus();
 };
+
+// ---------- שינוי קטגוריה ----------
+function openSheet(item) {
+  $("sheet-title").textContent = `לאיזו קטגוריה להעביר את "${item.name}"?`;
+  const current = catOf(item);
+  $("sheet-list").replaceChildren(...CATEGORIES.map(c => {
+    const b = document.createElement("button");
+    b.className = "sheet-opt" + (c.id === current ? " current" : "");
+    b.textContent = `${c.emoji} ${c.name}`;
+    b.onclick = () => {
+      learned[norm(item.name)] = c.id;
+      localStorage.setItem("cat-overrides", JSON.stringify(learned));
+      store.update(item.id, { category: c.id });
+      closeSheet();
+    };
+    return b;
+  }));
+  $("sheet").classList.remove("hidden");
+}
+function closeSheet() { $("sheet").classList.add("hidden"); }
+$("sheet-cancel").onclick = closeSheet;
+$("sheet").onclick = e => { if (e.target.id === "sheet") closeSheet(); };
 
 $("clear-done").onclick = () => {
   const ids = items.filter(i => i.done).map(i => i.id);
