@@ -207,7 +207,7 @@ function renderChips() {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "chip";
-    b.textContent = `${CAT[learnedCat(n) || guessCategory(n)].emoji} ${n}`;
+    b.textContent = n;
     b.onpointerdown = e => e.preventDefault(); // שהמקלדת לא תיסגר
     b.onclick = () => { $("new-item").value = ""; addItem(n); };
     box.append(b);
