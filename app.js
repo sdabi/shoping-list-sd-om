@@ -1,5 +1,5 @@
 import { firebaseConfig } from "./config.js";
-import { CATEGORIES, CAT, COMMON, guessCategory, relatedTo, norm } from "./categories.js";
+import { CATEGORIES, CAT, COMMON, guessCategory, relatedTo, norm, canon } from "./categories.js";
 
 const $ = id => document.getElementById(id);
 const DEMO = !firebaseConfig.apiKey;
@@ -85,7 +85,7 @@ const remember = name => {
 };
 
 let shared = {}; // מה שהאפליקציה למדה, משותף לשני הטלפונים: { שם-מנורמל: { n: שם, c: קטגוריה } }
-const learnedCat = name => { const k = norm(name); return (CAT[shared[k]?.c] && shared[k].c) || learned[k]; };
+const learnedCat = name => { const k = norm(name); return canon(shared[k]?.c) || canon(learned[k]); };
 const learn = (name, category) => {
   const k = norm(name), cur = shared[k];
   if (cur && cur.n === name && cur.c === category) return;
@@ -93,7 +93,7 @@ const learn = (name, category) => {
   store.learn(k, { n: name, c: category });
 };
 
-const catOf = item => (CAT[item.category] && item.category) || learnedCat(item.name) || guessCategory(item.name);
+const catOf = item => canon(item.category) || learnedCat(item.name) || guessCategory(item.name);
 
 function row(item) {
   const li = document.createElement("li");
@@ -107,12 +107,6 @@ function row(item) {
   const name = document.createElement("div");
   name.className = "name";
   name.textContent = item.name;
-  if (item.addedBy && item.addedBy !== me && !item.done) {
-    const who = document.createElement("div");
-    who.className = "who";
-    who.textContent = "נוסף ע״י " + shortName(item.addedBy);
-    name.appendChild(who);
-  }
   name.onclick = check.onclick;
 
   const tag = document.createElement("button");
@@ -147,21 +141,13 @@ function render() {
   const todo = items.filter(i => !i.done);
   const done = items.filter(i => i.done).sort((a, b) => a.name.localeCompare(b.name, "he"));
 
-  // הרשימה מסודרת לפי סדר הקטגוריות, ובתוך כל קטגוריה לפי א-ב.
-  const groups = CATEGORIES.map(c => {
-    const list = todo.filter(i => catOf(i) === c.id).sort((a, b) => a.name.localeCompare(b.name, "he"));
-    if (!list.length) return null;
-    const wrap = document.createElement("div");
-    const head = document.createElement("div");
-    head.className = "cat-head";
-    head.textContent = `${c.emoji} ${c.name}`;
-    const ul = document.createElement("ul");
-    ul.append(...list.map(row));
-    wrap.append(head, ul);
-    return wrap;
-  }).filter(Boolean);
-
-  $("todo").replaceChildren(...groups);
+  // רשימה אחת, מסודרת לפי סדר הקטגוריות, ובתוך כל קטגוריה לפי א-ב.
+  const order = Object.fromEntries(CATEGORIES.map((c, i) => [c.id, i]));
+  const sorted = todo.map(i => ({ i, o: order[catOf(i)] }))
+    .sort((a, b) => a.o - b.o || a.i.name.localeCompare(b.i.name, "he")).map(x => x.i);
+  const ul = document.createElement("ul");
+  ul.append(...sorted.map(row));
+  $("todo").replaceChildren(...(sorted.length ? [ul] : []));
   $("empty").classList.toggle("hidden", !!todo.length);
   $("empty").textContent = done.length ? "הכול נקנה, כל הכבוד! 🎉" : "הרשימה ריקה. מה צריך לקנות? 🛍️";
   $("done").replaceChildren(...done.map(row));
@@ -198,8 +184,10 @@ function renderChips() {
   let label = "", list = [];
   if (q) {
     const pool = [...new Set([...Object.values(shared).map(v => v.n), ...history, ...items.map(i => i.name), ...COMMON])];
-    const hits = pool.filter(n => norm(n).includes(q) && norm(n) !== q && !onList.has(norm(n)));
-    hits.sort((a, b) => norm(b).startsWith(q) - norm(a).startsWith(q));
+    const hits = pool.filter(n => norm(n).includes(q) && !onList.has(norm(n)));
+    // התאמה מדויקת קודם, אחריה מה שמתחיל במה שהקלדתם, ואז השאר.
+    const rank = n => norm(n) === q ? 0 : norm(n).startsWith(q) ? 1 : 2;
+    hits.sort((a, b) => rank(a) - rank(b));
     list = hits.slice(0, 8);
   } else if (lastAdded) {
     label = "אולי גם:";
@@ -274,13 +262,14 @@ $("login-form").onsubmit = async e => {
 
 $("logout").onclick = () => { if (confirm("לצאת מהחשבון?")) store.signOut(); };
 
-// עדכון חד-פעמי לפריטים קיימים: זיתים, חמוצים ורטבים עברו לקטגוריית שימורים.
+// עדכון לפריטים קיימים: מוצרי אפייה, דגנים ושימורים אוחדו ל"מוצרי מזווה".
 // בטוח להריץ בכל עדכון: אחרי שפריט עודכן, התנאי כבר לא מתקיים.
 function migrate() {
   for (const i of items) {
-    if (norm(i.name) === norm("חמוצים")) store.update(i.id, { name: "מלפפון חמוץ", category: "canned" });
-    else if (["hummus", "grains"].includes(i.category) && guessCategory(i.name) === "canned" && !learnedCat(i.name))
-      store.update(i.id, { category: "canned" });
+    if (norm(i.name) === norm("חמוצים")) store.update(i.id, { name: "מלפפון חמוץ", category: "pantry" });
+    else if (["baking", "grains", "canned"].includes(i.category)) store.update(i.id, { category: "pantry" });
+    else if (i.category === "hummus" && guessCategory(i.name) === "pantry" && !learnedCat(i.name))
+      store.update(i.id, { category: "pantry" });
   }
 }
 
