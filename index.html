@@ -10,10 +10,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="קניות">
-<meta name="theme-color" content="#fdfaf1">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gveret+Levin&family=Playpen+Sans+Hebrew:wght@400;600&display=swap">
+<meta name="theme-color" content="#16a34a">
 <style>
   :root {
     --bg: #f4f6f5; --card: #fff; --text: #1a1f1c; --muted: #6b7570;
@@ -102,68 +99,6 @@
   #login input { border: 1px solid var(--line); background: var(--card); border-radius: 12px; padding: 13px 14px; font-size: 17px; }
   #login .primary { padding: 13px; }
   .err { color: var(--danger); font-size: 14px; min-height: 20px; }
-
-  /* ===== עיצוב "פתק": דף שורות עם שוליים אדומים וכתב יד ===== */
-  :root {
-    --paper: #fdfaf1; --hole: rgba(0,0,0,.16); --rule: #c9dcef; --margin: #eaa0a0; --ink: #23395d; --row: 44px;
-    --accent: #3f7d5c; --accent-soft: #fff3a8; --bg: #fdfaf1; --card: #fdfaf1; --line: #d9d2bf; --muted: #7d7a70;
-    --hand: "Playpen Sans Hebrew", -apple-system, "Segoe UI", Arial, sans-serif;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root { --paper: #1e2226; --hole: rgba(255,255,255,.14); --rule: rgba(120,160,200,.2); --margin: rgba(230,110,110,.5); --ink: #e4e8ee;
-            --accent: #5fa37f; --accent-soft: rgba(255,230,120,.18); --bg: #1e2226; --card: #252a2f; --line: #3a4047; --muted: #9aa0a6; }
-  }
-  html, body { background: var(--paper); color: var(--ink); }
-  header { background: var(--paper); padding-top: calc(env(safe-area-inset-top) + 22px); padding-bottom: 8px; position: relative;
-    border-bottom: 3px double var(--margin); }
-  /* חורים של ספירלה בראש הדף */
-  header::before { content: ""; position: absolute; top: calc(env(safe-area-inset-top) + 6px); left: 0; right: 0; height: 10px;
-    background: radial-gradient(circle, var(--hole) 0 4px, transparent 4.5px) center / 28px 10px repeat-x; }
-  h1 { font-family: "Gveret Levin", var(--hand); font-size: 36px; font-weight: 400; line-height: 1.1; color: var(--ink); }
-  .sub { font-family: var(--hand); }
-
-  main { padding: var(--row) 0 16px;
-    background:
-      linear-gradient(to left, transparent 46px, var(--margin) 46px 47.5px, transparent 47.5px 50px, var(--margin) 50px 51.5px, transparent 51.5px),
-      repeating-linear-gradient(to bottom, transparent 0 calc(var(--row) - 1px), var(--rule) calc(var(--row) - 1px) var(--row)),
-      var(--paper);
-    background-attachment: local; }
-  main > * { max-width: none; }
-  .banner { height: calc(var(--row) * 2); margin: 0 56px 0 12px; border-radius: 6px; display: flex; align-items: center; padding: 0 12px;
-    background: rgba(255, 228, 120, .55); color: #6b4f00; transform: rotate(-.6deg); }
-
-  ul { background: transparent; border-radius: 0; }
-  li { min-height: var(--row); padding: 0 0 0 12px; gap: 0; border-bottom: 0; align-items: flex-start; }
-  li.flash { background: var(--accent-soft); }
-  .check { width: 20px; height: 20px; margin: 12px 12px 0 12px; border: 2px solid var(--ink); opacity: .55; border-radius: 50%; }
-  li.done .check { background: none; border-color: var(--accent); opacity: 1; }
-  li.done .check::after { border-color: var(--accent); width: 6px; height: 11px; border-width: 0 2.5px 2.5px 0; }
-  .name { font-family: var(--hand); font-size: 19px; line-height: var(--row); padding-right: 10px; color: var(--ink); }
-  li.done .name { color: var(--muted); text-decoration: line-through; text-decoration-color: #c0392b; text-decoration-thickness: 2px; }
-  .del { height: var(--row); color: var(--muted); opacity: .7; }
-
-  .section { height: var(--row); margin: 0; padding: 0 56px 0 12px; font-family: var(--hand); color: var(--muted); }
-  .link { font-family: var(--hand); color: #c0392b; }
-  .empty { font-family: var(--hand); font-size: 18px; line-height: var(--row); padding: var(--row) 56px 0 12px; color: var(--muted); }
-
-  li.hist { padding-right: 46px; }
-  li.hist .times { font-family: var(--hand); line-height: var(--row); }
-  li.hist.on-list .times { color: var(--accent); }
-
-  .addbar { background: var(--paper); border-top: 3px double var(--margin); }
-  .addbar input { background: transparent; border: 0; border-bottom: 2px solid var(--rule); border-radius: 0; font-family: var(--hand); font-size: 18px; color: var(--ink); }
-  .addbar input:focus { border-bottom-color: var(--accent); }
-  .primary { background: var(--accent); border-radius: 10px; }
-  .addbar .pill { background: transparent; color: var(--accent); border: 1.5px solid var(--accent); box-shadow: none; }
-  .addbar .pill:active { background: var(--accent-soft); }
-  .pill { background: var(--accent); }
-  .chip { background: transparent; border: 1.5px dashed var(--line); font-family: var(--hand); color: var(--ink); }
-  .chips-label { font-family: var(--hand); }
-
-  .sheet-box { background: var(--paper); }
-  .sheet-opt { background: var(--card); border-color: var(--line); border-width: 1.5px; font-family: var(--hand); color: var(--ink); }
-  .sheet-opt.current { border-color: var(--accent); border-width: 2px; }
-  #login h1 { margin-top: 8px; }
 </style>
 </head>
 <body>
