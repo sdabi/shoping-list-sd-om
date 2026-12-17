@@ -176,7 +176,7 @@ function render() {
   $("list-view").classList.toggle("hidden", inHistory);
   $("history-view").classList.toggle("hidden", !inHistory);
   $("addbar").classList.toggle("hidden", inHistory);
-  $("toggle-view").textContent = inHistory ? "🛒 רשימת הקניות" : "🕰️ היסטוריה";
+  $("toggle-view").textContent = inHistory ? "רשימת הקניות" : "היסטוריה";
   $("title").textContent = inHistory ? "🕰️ היסטוריה" : "🛒 רשימת קניות";
   if (inHistory) return renderHistory();
   const todo = items.filter(i => !i.done);
