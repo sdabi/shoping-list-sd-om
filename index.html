@@ -51,7 +51,7 @@
   .name { flex: 1; min-width: 0; cursor: pointer; word-break: break-word; }
   li.done .name { color: var(--muted); text-decoration: line-through; }
   .who { font-size: 12px; color: var(--muted); }
-  .title-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .top-actions { display: flex; align-items: center; gap: 4px; flex: none; }
   .pill { background: var(--accent-soft); color: var(--accent); border: 0; border-radius: 999px; padding: 5px 12px; font-size: 14px; font-weight: 600; cursor: pointer; }
   li.hist { cursor: pointer; }
   li.hist .times { font-size: 13px; color: var(--muted); white-space: nowrap; }
@@ -111,13 +111,13 @@
   <header>
     <div class="top">
       <div>
-        <div class="title-row">
-          <h1>🛒 רשימת קניות</h1>
-          <button class="pill" id="toggle-view">היסטוריה</button>
-        </div>
+        <h1 id="title">🛒 רשימת קניות</h1>
         <div class="sub" id="count"></div>
       </div>
-      <button class="icon-btn" id="logout">יציאה</button>
+      <div class="top-actions">
+        <button class="pill" id="toggle-view">היסטוריה</button>
+        <button class="icon-btn" id="logout">יציאה</button>
+      </div>
     </div>
   </header>
   <main>
