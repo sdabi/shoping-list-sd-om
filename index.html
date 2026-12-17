@@ -51,6 +51,13 @@
   .name { flex: 1; min-width: 0; cursor: pointer; word-break: break-word; }
   li.done .name { color: var(--muted); text-decoration: line-through; }
   .who { font-size: 12px; color: var(--muted); }
+  .title-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .pill { background: var(--accent-soft); color: var(--accent); border: 0; border-radius: 999px; padding: 5px 12px; font-size: 14px; font-weight: 600; cursor: pointer; }
+  li.hist { cursor: pointer; }
+  li.hist .times { font-size: 13px; color: var(--muted); white-space: nowrap; }
+  li.hist.on-list { cursor: default; }
+  li.hist.on-list .name { color: var(--muted); }
+  li.hist.on-list .times { color: var(--accent); font-weight: 600; }
   .tag { background: none; border: 0; font-size: 15px; padding: 2px 4px; cursor: pointer; opacity: .75; }
   .cat-head { margin: 14px 6px 5px; font-size: 14px; font-weight: 600; color: var(--muted); }
   #todo > div:first-child .cat-head { margin-top: 2px; }
@@ -104,7 +111,10 @@
   <header>
     <div class="top">
       <div>
-        <h1>🛒 רשימת קניות</h1>
+        <div class="title-row">
+          <h1>🛒 רשימת קניות</h1>
+          <button class="pill" id="toggle-view">היסטוריה</button>
+        </div>
         <div class="sub" id="count"></div>
       </div>
       <button class="icon-btn" id="logout">יציאה</button>
@@ -112,14 +122,20 @@
   </header>
   <main>
     <div class="banner hidden" id="demo-banner">מצב הדגמה: הרשימה נשמרת רק במכשיר הזה. כדי לסנכרן בין שני הטלפונים, צריך למלא את ההגדרות בקובץ config.js.</div>
-    <div id="todo"></div>
-    <div class="empty hidden" id="empty"></div>
-    <div id="done-wrap" class="hidden">
-      <div class="section"><span id="done-title"></span><button class="link" id="clear-done">נקה קנויים</button></div>
-      <ul id="done"></ul>
+    <div id="list-view">
+      <div id="todo"></div>
+      <div class="empty hidden" id="empty"></div>
+      <div id="done-wrap" class="hidden">
+        <div class="section"><span id="done-title"></span><button class="link" id="clear-done">נקה קנויים</button></div>
+        <ul id="done"></ul>
+      </div>
+    </div>
+    <div id="history-view" class="hidden">
+      <ul id="history"></ul>
+      <div class="empty hidden" id="history-empty">עוד אין היסטוריה 🕰️<br>פריטים יופיעו כאן אחרי שתסמנו אותם כנקנו ותלחצו "נקה קנויים".</div>
     </div>
   </main>
-  <div class="addbar">
+  <div class="addbar" id="addbar">
     <div class="chips hidden" id="chips"></div>
     <form id="add-form" autocomplete="off">
       <input id="new-item" placeholder="מה צריך לקנות?" enterkeyhint="done">

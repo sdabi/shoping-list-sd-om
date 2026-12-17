@@ -13,13 +13,23 @@ if (DEMO) {
   let listener = () => {};
   const LKEY = "shared-learned";
   const loadL = () => JSON.parse(localStorage.getItem(LKEY) || "{}");
-  const save = items => { localStorage.setItem(KEY, JSON.stringify(items)); listener(items, loadL()); };
+  const HKEY = "shopping-history";
+  const loadH = () => JSON.parse(localStorage.getItem(HKEY) || "{}");
+  const emit = () => listener(load(), loadL(), loadH());
+  const save = items => { localStorage.setItem(KEY, JSON.stringify(items)); emit(); };
   store = {
     onAuth: cb => cb({ email: "demo" }),
     signIn: async () => {},
     signOut: async () => {},
-    subscribe: cb => { listener = cb; cb(load(), loadL()); },
-    learn: async (key, val) => { localStorage.setItem(LKEY, JSON.stringify({ ...loadL(), [key]: val })); listener(load(), loadL()); },
+    subscribe: cb => { listener = cb; emit(); },
+    learn: async (key, val) => { localStorage.setItem(LKEY, JSON.stringify({ ...loadL(), [key]: val })); emit(); },
+    clearBought: async bought => {
+      const h = loadH();
+      for (const i of bought) { const k = norm(i.name); h[k] = { n: i.name, c: (h[k]?.c || 0) + 1 }; }
+      localStorage.setItem(HKEY, JSON.stringify(h));
+      const ids = bought.map(i => i.id);
+      save(load().filter(i => !ids.includes(i.id)));
+    },
     add: async (name, category) => save([...load(), { id: crypto.randomUUID(), name, category, done: false, createdAt: Date.now(), addedBy: "" }]),
     update: async (id, data) => save(load().map(i => i.id === id ? { ...i, ...data } : i)),
     remove: async ids => save(load().filter(i => !ids.includes(i.id))),
@@ -38,7 +48,7 @@ if (DEMO) {
   const db = fs.initializeFirestore(app, { localCache: fs.persistentLocalCache() });
   const col = fs.collection(db, "items");
   let unsub = null;
-  const LEARNED = "_learned";
+  const LEARNED = "_learned", HISTORY = "_history";
 
   store = {
     onAuth: cb => auth.onAuthStateChanged(a, cb),
@@ -48,12 +58,14 @@ if (DEMO) {
       unsub?.();
       unsub = fs.onSnapshot(col, snap => {
         // מסמך מיוחד ברשימה שמחזיק את מה שהאפליקציה למדה (פריטים חדשים וקטגוריות), משותף לשניכם.
+        // ועוד מסמך שסופר כמה פעמים כל פריט נקנה (בשביל מסך ההיסטוריה).
         const learnedDoc = snap.docs.find(d => d.id === LEARNED);
-        const list = snap.docs.filter(d => d.id !== LEARNED).map(d => {
+        const historyDoc = snap.docs.find(d => d.id === HISTORY);
+        const list = snap.docs.filter(d => !d.id.startsWith("_")).map(d => {
           const x = d.data();
           return { id: d.id, ...x, createdAt: x.createdAt?.toMillis?.() ?? Date.now() };
         });
-        cb(list, learnedDoc?.data()?.k || {});
+        cb(list, learnedDoc?.data()?.k || {}, historyDoc?.data()?.h || {});
       });
     },
     learn: (key, val) => fs.setDoc(fs.doc(col, LEARNED), { k: { [key]: val } }, { merge: true }),
@@ -64,6 +76,15 @@ if (DEMO) {
       ids.forEach(id => batch.delete(fs.doc(col, id)));
       await batch.commit();
     },
+    // "נקה קנויים": מוסיפים 1 לספירה של כל פריט בהיסטוריה ומוחקים אותו מהרשימה, בפעולה אחת.
+    clearBought: async bought => {
+      const batch = fs.writeBatch(db);
+      const h = {};
+      for (const i of bought) h[norm(i.name)] = { n: i.name, c: fs.increment(1) };
+      batch.set(fs.doc(col, HISTORY), { h }, { merge: true });
+      bought.forEach(i => batch.delete(fs.doc(col, i.id)));
+      await batch.commit();
+    },
   };
 }
 
@@ -72,6 +93,8 @@ let items = [];
 let me = "";
 let lastAdded = null; // הפריט האחרון שנוסף, בשביל ההצעות "אולי גם"
 let flashName = null;  // פריט שנוסף עכשיו: גוללים אליו ומדגישים אותו לרגע
+let bought = {};       // היסטוריה: { שם-מנורמל: { n: שם, c: כמה פעמים נקנה } }
+let view = "list";     // "list" או "history"
 
 function shortName(email) { return email ? email.split("@")[0] : ""; }
 
@@ -138,6 +161,12 @@ function row(item) {
 }
 
 function render() {
+  const inHistory = view === "history";
+  $("list-view").classList.toggle("hidden", inHistory);
+  $("history-view").classList.toggle("hidden", !inHistory);
+  $("addbar").classList.toggle("hidden", inHistory);
+  $("toggle-view").textContent = inHistory ? "רשימת הקניות" : "היסטוריה";
+  if (inHistory) return renderHistory();
   const todo = items.filter(i => !i.done);
   const done = items.filter(i => i.done).sort((a, b) => a.name.localeCompare(b.name, "he"));
 
@@ -157,6 +186,40 @@ function render() {
   renderChips();
 }
 
+// ---------- היסטוריה ----------
+// פריטים שנקנו בעבר, מהנקנה ביותר למטה. לחיצה מוסיפה לרשימת הקניות.
+function renderHistory() {
+  const onList = new Set(items.filter(i => !i.done).map(i => norm(i.name)));
+  const list = Object.values(bought).filter(x => x && x.n && x.c > 0)
+    .sort((a, b) => b.c - a.c || a.n.localeCompare(b.n, "he"));
+  $("history").replaceChildren(...list.map(x => {
+    const li = document.createElement("li");
+    const added = onList.has(norm(x.n));
+    li.className = "hist" + (added ? " on-list" : "");
+    const name = document.createElement("div");
+    name.className = "name";
+    name.textContent = x.n;
+    const tag = document.createElement("span");
+    tag.className = "tag";
+    tag.textContent = CAT[learnedCat(x.n) || guessCategory(x.n)].emoji;
+    const meta = document.createElement("span");
+    meta.className = "times";
+    meta.textContent = added ? "✓ ברשימה" : (x.c === 1 ? "נקנה פעם אחת" : `נקנה ${x.c} פעמים`);
+    li.append(name, meta, tag);
+    li.onclick = () => { if (!added) addItem(x.n); };
+    return li;
+  }));
+  $("history").classList.toggle("hidden", !list.length);
+  $("history-empty").classList.toggle("hidden", !!list.length);
+  $("count").textContent = list.length ? `${list.length} פריטים שנקנו בעבר` : "";
+}
+
+$("toggle-view").onclick = () => {
+  view = view === "list" ? "history" : "list";
+  document.querySelector("main").scrollTop = 0;
+  render();
+};
+
 // ---------- הוספה והצעות ----------
 function addItem(raw) {
   const name = raw.trim();
@@ -173,6 +236,7 @@ function addItem(raw) {
   }
   remember(name);
   learn(existing ? existing.name : name, category);
+  if (view === "history") { render(); return; }
   lastAdded = { name, category };
   flashName = norm(name);
   render();
@@ -249,8 +313,8 @@ $("sheet-cancel").onclick = closeSheet;
 $("sheet").onclick = e => { if (e.target.id === "sheet") closeSheet(); };
 
 $("clear-done").onclick = () => {
-  const ids = items.filter(i => i.done).map(i => i.id);
-  if (ids.length && confirm(`למחוק ${ids.length} פריטים שנקנו?`)) store.remove(ids);
+  const done = items.filter(i => i.done);
+  if (done.length && confirm(`למחוק ${done.length} פריטים שנקנו? הם יישמרו בהיסטוריה.`)) store.clearBought(done);
 };
 
 $("login-form").onsubmit = async e => {
@@ -293,7 +357,7 @@ store.onAuth(user => {
   $("app").classList.toggle("hidden", !user);
   if (user) {
     me = user.email || "";
-    store.subscribe((list, learnedMap) => { items = list; shared = learnedMap || {}; migrate(); render(); });
+    store.subscribe((list, learnedMap, historyMap) => { items = list; shared = learnedMap || {}; bought = historyMap || {}; migrate(); render(); });
   } else {
     items = [];
   }
