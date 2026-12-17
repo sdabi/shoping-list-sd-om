@@ -227,7 +227,17 @@
 
 <script type="module" src="app.js"></script>
 <script>
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+  // עדכונים: בכל פתיחה בודקים אם יש גרסה חדשה, וכשהיא מותקנת – טוענים מחדש פעם אחת.
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(reg => {
+      document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") reg.update(); });
+    });
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (hadController && !reloaded) { reloaded = true; location.reload(); }
+    });
+  }
 </script>
 </body>
 </html>
