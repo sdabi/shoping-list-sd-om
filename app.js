@@ -118,6 +118,21 @@ const learn = (name, category) => {
 
 const catOf = item => canon(item.category) || learnedCat(item.name) || guessCategory(item.name);
 
+// לחיצה ארוכה על פריט (חצי שנייה) פותחת את בחירת הקטגוריה.
+let longPressed = false;
+function onLongPress(el, fn) {
+  let t = null, x = 0, y = 0;
+  const cancel = () => { clearTimeout(t); t = null; };
+  el.addEventListener("pointerdown", e => {
+    longPressed = false; x = e.clientX; y = e.clientY;
+    cancel();
+    t = setTimeout(() => { longPressed = true; navigator.vibrate?.(15); fn(); }, 500);
+  });
+  el.addEventListener("pointermove", e => { if (Math.hypot(e.clientX - x, e.clientY - y) > 10) cancel(); });
+  ["pointerup", "pointercancel", "pointerleave"].forEach(ev => el.addEventListener(ev, cancel));
+  el.addEventListener("contextmenu", e => e.preventDefault());
+}
+
 function row(item) {
   const li = document.createElement("li");
   if (item.done) li.className = "done";
@@ -130,13 +145,9 @@ function row(item) {
   const name = document.createElement("div");
   name.className = "name";
   name.textContent = item.name;
-  name.onclick = check.onclick;
+  name.onclick = () => { if (!longPressed) check.onclick(); };
+  onLongPress(li, () => openSheet(item));
 
-  const tag = document.createElement("button");
-  tag.className = "tag";
-  tag.textContent = CAT[catOf(item)].emoji;
-  tag.setAttribute("aria-label", "שינוי קטגוריה");
-  tag.onclick = () => openSheet(item);
 
   const del = document.createElement("button");
   del.className = "del";
@@ -144,7 +155,7 @@ function row(item) {
   del.setAttribute("aria-label", "מחק");
   del.onclick = () => store.remove([item.id]);
 
-  li.append(check, name, tag, del);
+  li.append(check, name, del);
   if (flashName && !item.done && norm(item.name) === flashName) {
     flashName = null;
     li.classList.add("flash");
@@ -200,13 +211,10 @@ function renderHistory() {
     const name = document.createElement("div");
     name.className = "name";
     name.textContent = x.n;
-    const tag = document.createElement("span");
-    tag.className = "tag";
-    tag.textContent = CAT[learnedCat(x.n) || guessCategory(x.n)].emoji;
     const meta = document.createElement("span");
     meta.className = "times";
     meta.textContent = added ? "✓ ברשימה" : (x.c === 1 ? "נקנה פעם אחת" : `נקנה ${x.c} פעמים`);
-    li.append(name, meta, tag);
+    li.append(name, meta);
     li.onclick = () => { if (!added) addItem(x.n); };
     return li;
   }));
