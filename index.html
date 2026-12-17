@@ -51,6 +51,11 @@
   .name { flex: 1; min-width: 0; cursor: pointer; word-break: break-word; }
   li.done .name { color: var(--muted); text-decoration: line-through; }
   .who { font-size: 12px; color: var(--muted); }
+  .addbar .pill { padding: 0 14px; }
+  .float-btn { position: fixed; z-index: 6; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 18px);
+    padding: 12px 26px; font-size: 16px; box-shadow: 0 4px 14px rgba(0,0,0,.22); }
+  .float-btn:active { transform: translateX(-50%) scale(.96); }
+  #history-view { padding-bottom: 80px; }
   .top-actions { display: flex; align-items: center; gap: 4px; flex: none; }
   .pill { background: #3f7d5c; color: #fff; border: 0; border-radius: 10px; padding: 8px 14px; font-size: 15px; font-weight: 600; cursor: pointer;
     white-space: nowrap; box-shadow: 0 1px 2px rgba(0,0,0,.15); transition: transform .1s, background .1s; }
@@ -117,7 +122,6 @@
         <div class="sub" id="count"></div>
       </div>
       <div class="top-actions">
-        <button class="pill" id="toggle-view">היסטוריה</button>
         <button class="icon-btn" id="logout">יציאה</button>
       </div>
     </div>
@@ -134,6 +138,7 @@
     </div>
     <div id="history-view" class="hidden">
       <ul id="history"></ul>
+      <button class="pill float-btn" type="button" id="back-to-list">רשימת הקניות</button>
       <div class="empty hidden" id="history-empty">עוד אין היסטוריה 🕰️<br>פריטים יופיעו כאן אחרי שתסמנו אותם כנקנו ותלחצו "נקה קנויים".</div>
     </div>
   </main>
@@ -142,6 +147,7 @@
     <form id="add-form" autocomplete="off">
       <input id="new-item" placeholder="מה צריך לקנות?" enterkeyhint="done">
       <button class="primary" type="submit">הוסף</button>
+      <button class="pill" type="button" id="toggle-view">היסטוריה</button>
     </form>
   </div>
 </section>

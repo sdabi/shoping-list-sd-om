@@ -176,7 +176,6 @@ function render() {
   $("list-view").classList.toggle("hidden", inHistory);
   $("history-view").classList.toggle("hidden", !inHistory);
   $("addbar").classList.toggle("hidden", inHistory);
-  $("toggle-view").textContent = inHistory ? "רשימת הקניות" : "היסטוריה";
   $("title").textContent = inHistory ? "🕰️ היסטוריה" : "🛒 רשימת קניות";
   if (inHistory) return renderHistory();
   const todo = items.filter(i => !i.done);
@@ -223,7 +222,7 @@ function renderHistory() {
   $("count").textContent = list.length ? `${list.length} פריטים שנקנו בעבר` : "";
 }
 
-$("toggle-view").onclick = () => {
+$("toggle-view").onclick = $("back-to-list").onclick = () => {
   view = view === "list" ? "history" : "list";
   document.querySelector("main").scrollTop = 0;
   render();
