@@ -20,7 +20,6 @@ if (DEMO) {
   store = {
     onAuth: cb => cb({ email: "demo" }),
     signIn: async () => {},
-    signOut: async () => {},
     subscribe: cb => { listener = cb; emit(); },
     learn: async (key, val) => { localStorage.setItem(LKEY, JSON.stringify({ ...loadL(), [key]: val })); emit(); },
     clearBought: async bought => {
@@ -35,12 +34,11 @@ if (DEMO) {
     remove: async ids => save(load().filter(i => !ids.includes(i.id))),
   };
   $("demo-banner").classList.remove("hidden");
-  $("logout").classList.add("hidden");
 } else {
   const V = "10.12.2";
-  const { initializeApp } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`);
-  const auth = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`);
-  const fs = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`);
+  // טוענים את שלושת הקבצים במקביל, כדי שהפתיחה תהיה מהירה יותר.
+  const [{ initializeApp }, auth, fs] = await Promise.all(
+    ["app", "auth", "firestore"].map(m => import(`https://www.gstatic.com/firebasejs/${V}/firebase-${m}.js`)));
 
   const app = initializeApp(firebaseConfig);
   const a = auth.getAuth(app);
@@ -53,7 +51,6 @@ if (DEMO) {
   store = {
     onAuth: cb => auth.onAuthStateChanged(a, cb),
     signIn: (email, pw) => auth.signInWithEmailAndPassword(a, email, pw),
-    signOut: () => { unsub?.(); return auth.signOut(a); },
     subscribe: cb => {
       unsub?.();
       unsub = fs.onSnapshot(col, snap => {
@@ -332,8 +329,6 @@ $("login-form").onsubmit = async e => {
   catch { $("login-err").textContent = "המייל או הסיסמה לא נכונים"; }
 };
 
-$("logout").onclick = () => { if (confirm("לצאת מהחשבון?")) store.signOut(); };
-
 // עדכון לפריטים קיימים: מוצרי אפייה, דגנים ושימורים אוחדו ל"מוצרי מזווה".
 // בטוח להריץ בכל עדכון: אחרי שפריט עודכן, התנאי כבר לא מתקיים.
 function migrate() {
@@ -360,13 +355,16 @@ window.visualViewport?.addEventListener("scroll", fitToViewport);
 window.addEventListener("scroll", () => { if (window.scrollY) window.scrollTo(0, 0); });
 fitToViewport();
 
+const hideSplash = () => $("splash").classList.add("gone");
+
 store.onAuth(user => {
   $("login").classList.toggle("hidden", !!user);
   $("app").classList.toggle("hidden", !user);
   if (user) {
     me = user.email || "";
-    store.subscribe((list, learnedMap, historyMap) => { items = list; shared = learnedMap || {}; bought = historyMap || {}; migrate(); render(); });
+    store.subscribe((list, learnedMap, historyMap) => { items = list; shared = learnedMap || {}; bought = historyMap || {}; migrate(); render(); hideSplash(); });
   } else {
     items = [];
+    hideSplash();
   }
 });
